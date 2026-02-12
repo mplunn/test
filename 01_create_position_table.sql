@@ -15,6 +15,10 @@ IF OBJECT_ID('dbo.Fund', 'U') IS NOT NULL
     DROP TABLE dbo.Fund;
 GO
 
+IF OBJECT_ID('dbo.RatingTransitionMatrix', 'U') IS NOT NULL
+    DROP TABLE dbo.RatingTransitionMatrix;
+GO
+
 IF OBJECT_ID('dbo.WARFRatingFactor', 'U') IS NOT NULL
     DROP TABLE dbo.WARFRatingFactor;
 GO
@@ -51,6 +55,21 @@ CREATE TABLE dbo.WARFRatingFactor
     WARFFactor      INT             NOT NULL,
     SortOrder       INT             NOT NULL,
     CONSTRAINT PK_WARFRatingFactor PRIMARY KEY CLUSTERED (MoodysRating)
+);
+GO
+
+-- ---------------------------------------------------------
+-- Rating Transition Matrix (Moody's monthly dataset)
+-- Probability of migrating from one rating to another
+-- ---------------------------------------------------------
+CREATE TABLE dbo.RatingTransitionMatrix
+(
+    EffectiveDate   DATE            NOT NULL,
+    FromRating      VARCHAR(10)     NOT NULL,
+    ToRating        VARCHAR(10)     NOT NULL,
+    TransitionPct   DECIMAL(10,6)   NOT NULL,
+    CONSTRAINT PK_RatingTransitionMatrix
+        PRIMARY KEY CLUSTERED (EffectiveDate, FromRating, ToRating)
 );
 GO
 
