@@ -3,12 +3,16 @@
 -- ============================================================
 
 -- Drop tables in FK-safe order (children first, then parents)
-IF OBJECT_ID('dbo.WARFReport', 'U') IS NOT NULL
-    DROP TABLE dbo.WARFReport;
+IF OBJECT_ID('Output.SINGLE_COLUMN', 'U') IS NOT NULL
+    DROP TABLE Output.SINGLE_COLUMN;
 GO
 
 IF OBJECT_ID('dbo.Position', 'U') IS NOT NULL
     DROP TABLE dbo.Position;
+GO
+
+IF OBJECT_ID('dbo.Fund', 'U') IS NOT NULL
+    DROP TABLE dbo.Fund;
 GO
 
 IF OBJECT_ID('dbo.WARFRatingFactor', 'U') IS NOT NULL
@@ -51,7 +55,20 @@ CREATE TABLE dbo.WARFRatingFactor
 GO
 
 -- ---------------------------------------------------------
--- Position (child — references Instrument)
+-- Fund (portfolio metadata)
+-- ---------------------------------------------------------
+CREATE TABLE dbo.Fund
+(
+    FundCode      VARCHAR(20)     NOT NULL,
+    FundName      VARCHAR(200)    NULL,
+    BaseCurrency  CHAR(3)         NOT NULL,
+    InceptionDate DATE            NOT NULL,
+    CONSTRAINT PK_Fund PRIMARY KEY CLUSTERED (FundCode)
+);
+GO
+
+-- ---------------------------------------------------------
+-- Position (child — references Instrument and Fund)
 -- ---------------------------------------------------------
 CREATE TABLE dbo.Position
 (
@@ -64,16 +81,23 @@ CREATE TABLE dbo.Position
     InstrumentCurrency      CHAR(3)             NOT NULL,
     CONSTRAINT PK_Position PRIMARY KEY CLUSTERED (PositionId),
     CONSTRAINT FK_Position_Instrument
-        FOREIGN KEY (InstrumentId) REFERENCES dbo.Instrument (InstrumentId)
+        FOREIGN KEY (InstrumentId) REFERENCES dbo.Instrument (InstrumentId),
+    CONSTRAINT FK_Position_Fund
+        FOREIGN KEY (FundCode) REFERENCES dbo.Fund (FundCode)
 );
 GO
 
 -- ---------------------------------------------------------
--- WARF Report (EAV output — month-end WARF analysis)
+-- Output schema + generic EAV output table
+-- All prepared month-end data is stored here.
 -- ---------------------------------------------------------
-CREATE TABLE dbo.WARFReport
+IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'Output')
+    EXEC('CREATE SCHEMA Output');
+GO
+
+CREATE TABLE Output.SINGLE_COLUMN
 (
-    WARFReportId     INT IDENTITY(1,1)   NOT NULL,
+    Id               INT IDENTITY(1,1)   NOT NULL,
     BusinessDate     DATE                NOT NULL,
     LoadDate         DATETIME2(3)        NOT NULL,
     PortfolioCode    VARCHAR(20)         NOT NULL,
@@ -83,6 +107,11 @@ CREATE TABLE dbo.WARFReport
     DataItemName     VARCHAR(200)        NOT NULL,
     DataItemValue    VARCHAR(200)        NULL,
     SortOrder        INT                 NOT NULL,
-    CONSTRAINT PK_WARFReport PRIMARY KEY CLUSTERED (WARFReportId)
+    CONSTRAINT PK_Output_SingleColumn PRIMARY KEY CLUSTERED (Id)
 );
+GO
+
+CREATE NONCLUSTERED INDEX IX_SingleColumn_Retrieval
+    ON Output.SINGLE_COLUMN (PortfolioCode, SectionGroupName, BusinessDate)
+    INCLUDE (SectionName, GroupName, DataItemName, DataItemValue, SortOrder);
 GO

@@ -60,6 +60,16 @@ VALUES
 GO
 
 -- ---------------------------------------------------------
+-- Fund data (must be inserted before Position rows)
+-- ---------------------------------------------------------
+INSERT INTO dbo.Fund (FundCode, FundName, BaseCurrency, InceptionDate)
+VALUES
+    ('FUND-A', 'Global Multi-Asset Fund A', 'USD', '2025-06-15'),
+    ('FUND-B', 'European Growth Fund B',    'EUR', '2025-10-01'),
+    ('FUND-C', 'Sterling Income Fund C',    'GBP', '2025-11-10');
+GO
+
+-- ---------------------------------------------------------
 -- Position data
 -- ---------------------------------------------------------
 INSERT INTO dbo.Position
