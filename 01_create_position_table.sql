@@ -2,10 +2,36 @@
 -- Position Reporting Tool - Table Creation
 -- ============================================================
 
+-- Drop in FK-safe order (child first, then parent)
 IF OBJECT_ID('dbo.Position', 'U') IS NOT NULL
     DROP TABLE dbo.Position;
 GO
 
+IF OBJECT_ID('dbo.Instrument', 'U') IS NOT NULL
+    DROP TABLE dbo.Instrument;
+GO
+
+-- ---------------------------------------------------------
+-- Instrument (parent)
+-- ---------------------------------------------------------
+CREATE TABLE dbo.Instrument
+(
+    InstrumentId    VARCHAR(50)     NOT NULL,
+    ISIN            CHAR(12)        NOT NULL,
+    InstrumentName  VARCHAR(200)    NOT NULL,
+    InstrumentType  VARCHAR(50)     NOT NULL,
+    MoodysRating    VARCHAR(10)     NULL,
+    Sector          VARCHAR(100)    NULL,
+    Country         CHAR(2)         NULL,
+    Exchange        VARCHAR(50)     NULL,
+    CONSTRAINT PK_Instrument PRIMARY KEY CLUSTERED (InstrumentId),
+    CONSTRAINT UQ_Instrument_ISIN UNIQUE (ISIN)
+);
+GO
+
+-- ---------------------------------------------------------
+-- Position (child — references Instrument)
+-- ---------------------------------------------------------
 CREATE TABLE dbo.Position
 (
     PositionId              INT IDENTITY(1,1)   NOT NULL,
@@ -15,6 +41,8 @@ CREATE TABLE dbo.Position
     TotalAmountInstrumentCcy DECIMAL(18,2)      NOT NULL,
     PortfolioCurrency       CHAR(3)             NOT NULL,
     InstrumentCurrency      CHAR(3)             NOT NULL,
-    CONSTRAINT PK_Position PRIMARY KEY CLUSTERED (PositionId)
+    CONSTRAINT PK_Position PRIMARY KEY CLUSTERED (PositionId),
+    CONSTRAINT FK_Position_Instrument
+        FOREIGN KEY (InstrumentId) REFERENCES dbo.Instrument (InstrumentId)
 );
 GO

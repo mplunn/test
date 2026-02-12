@@ -2,6 +2,25 @@
 -- Position Reporting Tool - Sample Data
 -- ============================================================
 
+-- ---------------------------------------------------------
+-- Instrument data (must be inserted before Position rows)
+-- ---------------------------------------------------------
+INSERT INTO dbo.Instrument
+    (InstrumentId, ISIN, InstrumentName, InstrumentType, MoodysRating, Sector, Country, Exchange)
+VALUES
+    ('AAPL',    'US0378331005', 'Apple Inc.',                       'Equity', 'Aaa',  'Technology',       'US', 'NASDAQ'),
+    ('MSFT',    'US5949181045', 'Microsoft Corp.',                  'Equity', 'Aaa',  'Technology',       'US', 'NASDAQ'),
+    ('SAP.DE',  'DE0007164600', 'SAP SE',                           'Equity', 'A2',   'Technology',       'DE', 'XETRA'),
+    ('SHEL.L',  'GB00BP6MXD84', 'Shell plc',                       'Equity', 'Aa2',  'Energy',           'GB', 'LSE'),
+    ('7203.T',  'JP3633400001', 'Toyota Motor Corp.',               'Equity', 'A1',   'Automotive',       'JP', 'TSE'),
+    ('SIE.DE',  'DE0007236101', 'Siemens AG',                       'Equity', 'A1',   'Industrials',      'DE', 'XETRA'),
+    ('NESN.SW', 'CH0038863350', 'Nestle SA',                        'Equity', 'Aa3',  'Consumer Staples', 'CH', 'SIX'),
+    ('BP.L',    'GB0007980591', 'BP plc',                           'Equity', 'A2',   'Energy',           'GB', 'LSE');
+GO
+
+-- ---------------------------------------------------------
+-- Position data
+-- ---------------------------------------------------------
 INSERT INTO dbo.Position
     (FundCode, InstrumentId, TotalAmountPortfolioCcy, TotalAmountInstrumentCcy, PortfolioCurrency, InstrumentCurrency)
 VALUES

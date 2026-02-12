@@ -42,17 +42,20 @@ GO
 
 -- ---------------------------------------------------------
 -- Report 3: Cross-Fund Instrument Holdings
--- See which funds hold the same instrument
+-- See which funds hold the same instrument (with name & ISIN)
 -- ---------------------------------------------------------
 SELECT
-    InstrumentId,
-    STRING_AGG(FundCode, ', ')                          AS HeldByFunds,
-    COUNT(DISTINCT FundCode)                            AS FundCount,
-    SUM(TotalAmountInstrumentCcy)                       AS TotalInstrumentCcy,
-    InstrumentCurrency
-FROM dbo.Position
-GROUP BY InstrumentId, InstrumentCurrency
-HAVING COUNT(DISTINCT FundCode) > 1
+    p.InstrumentId,
+    i.InstrumentName,
+    i.ISIN,
+    STRING_AGG(p.FundCode, ', ')                        AS HeldByFunds,
+    COUNT(DISTINCT p.FundCode)                          AS FundCount,
+    SUM(p.TotalAmountInstrumentCcy)                     AS TotalInstrumentCcy,
+    p.InstrumentCurrency
+FROM dbo.Position p
+INNER JOIN dbo.Instrument i ON i.InstrumentId = p.InstrumentId
+GROUP BY p.InstrumentId, i.InstrumentName, i.ISIN, p.InstrumentCurrency
+HAVING COUNT(DISTINCT p.FundCode) > 1
 ORDER BY FundCount DESC, TotalInstrumentCcy DESC;
 GO
 
@@ -61,34 +64,80 @@ GO
 -- Positions where portfolio currency <> instrument currency
 -- ---------------------------------------------------------
 SELECT
-    FundCode,
-    PortfolioCurrency,
-    InstrumentCurrency,
-    InstrumentId,
-    TotalAmountPortfolioCcy,
-    TotalAmountInstrumentCcy,
+    p.FundCode,
+    p.PortfolioCurrency,
+    p.InstrumentCurrency,
+    p.InstrumentId,
+    i.InstrumentName,
+    p.TotalAmountPortfolioCcy,
+    p.TotalAmountInstrumentCcy,
     CASE
-        WHEN TotalAmountInstrumentCcy <> 0
-        THEN CAST(TotalAmountPortfolioCcy / TotalAmountInstrumentCcy AS DECIMAL(18,6))
+        WHEN p.TotalAmountInstrumentCcy <> 0
+        THEN CAST(p.TotalAmountPortfolioCcy / p.TotalAmountInstrumentCcy AS DECIMAL(18,6))
         ELSE NULL
     END                                                 AS ImpliedFxRate
-FROM dbo.Position
-WHERE PortfolioCurrency <> InstrumentCurrency
-ORDER BY FundCode, TotalAmountPortfolioCcy DESC;
+FROM dbo.Position p
+INNER JOIN dbo.Instrument i ON i.InstrumentId = p.InstrumentId
+WHERE p.PortfolioCurrency <> p.InstrumentCurrency
+ORDER BY p.FundCode, p.TotalAmountPortfolioCcy DESC;
 GO
 
 -- ---------------------------------------------------------
 -- Report 5: Top Positions Across All Funds
--- Ranked by portfolio-currency value
+-- Ranked by portfolio-currency value (with instrument detail)
 -- ---------------------------------------------------------
 SELECT
-    ROW_NUMBER() OVER (ORDER BY TotalAmountPortfolioCcy DESC) AS Rank,
-    FundCode,
-    InstrumentId,
-    TotalAmountPortfolioCcy,
-    PortfolioCurrency,
-    TotalAmountInstrumentCcy,
-    InstrumentCurrency
-FROM dbo.Position
-ORDER BY TotalAmountPortfolioCcy DESC;
+    ROW_NUMBER() OVER (ORDER BY p.TotalAmountPortfolioCcy DESC) AS Rank,
+    p.FundCode,
+    p.InstrumentId,
+    i.InstrumentName,
+    i.ISIN,
+    i.MoodysRating,
+    p.TotalAmountPortfolioCcy,
+    p.PortfolioCurrency,
+    p.TotalAmountInstrumentCcy,
+    p.InstrumentCurrency
+FROM dbo.Position p
+INNER JOIN dbo.Instrument i ON i.InstrumentId = p.InstrumentId
+ORDER BY p.TotalAmountPortfolioCcy DESC;
+GO
+
+-- ---------------------------------------------------------
+-- Report 6: Holdings by Moody's Rating
+-- Aggregate exposure per fund grouped by credit rating
+-- ---------------------------------------------------------
+SELECT
+    p.FundCode,
+    p.PortfolioCurrency                                 AS BaseCurrency,
+    ISNULL(i.MoodysRating, 'NR')                        AS MoodysRating,
+    COUNT(*)                                            AS PositionCount,
+    SUM(p.TotalAmountPortfolioCcy)                      AS ExposurePortfolioCcy,
+    CAST(
+        100.0 * SUM(p.TotalAmountPortfolioCcy)
+        / SUM(SUM(p.TotalAmountPortfolioCcy)) OVER (PARTITION BY p.FundCode)
+    AS DECIMAL(5,2))                                    AS PctOfFund
+FROM dbo.Position p
+INNER JOIN dbo.Instrument i ON i.InstrumentId = p.InstrumentId
+GROUP BY p.FundCode, p.PortfolioCurrency, i.MoodysRating
+ORDER BY p.FundCode, ExposurePortfolioCcy DESC;
+GO
+
+-- ---------------------------------------------------------
+-- Report 7: Holdings by Sector
+-- Aggregate exposure per fund grouped by sector
+-- ---------------------------------------------------------
+SELECT
+    p.FundCode,
+    p.PortfolioCurrency                                 AS BaseCurrency,
+    i.Sector,
+    COUNT(*)                                            AS PositionCount,
+    SUM(p.TotalAmountPortfolioCcy)                      AS ExposurePortfolioCcy,
+    CAST(
+        100.0 * SUM(p.TotalAmountPortfolioCcy)
+        / SUM(SUM(p.TotalAmountPortfolioCcy)) OVER (PARTITION BY p.FundCode)
+    AS DECIMAL(5,2))                                    AS PctOfFund
+FROM dbo.Position p
+INNER JOIN dbo.Instrument i ON i.InstrumentId = p.InstrumentId
+GROUP BY p.FundCode, p.PortfolioCurrency, i.Sector
+ORDER BY p.FundCode, ExposurePortfolioCcy DESC;
 GO
